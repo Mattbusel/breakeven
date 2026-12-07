@@ -1,0 +1,56 @@
+name: build
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Carry the signed daily history forward from the live site
+        run: |
+          mkdir -p docs/history
+          if curl -sf https://mattbusel.github.io/breakeven/history/list.json -o /tmp/list.json; then
+            for f in $(node -e "console.log(require('/tmp/list.json').join(' '))"); do
+              curl -sf "https://mattbusel.github.io/breakeven/history/$f" -o "docs/history/$f" || true
+            done
+          fi
+          ls docs/history
+      - name: Build signed dataset and site
+        env:
+          CG_PRO_API_KEY: ${{ secrets.CG_PRO_API_KEY }}
+          CG_DEMO_API_KEY: ${{ secrets.CG_DEMO_API_KEY }}
+          BREAKEVEN_QSTATE_SEED: ${{ secrets.BREAKEVEN_QSTATE_SEED }}
+        run: node src/build.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

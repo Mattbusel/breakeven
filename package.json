@@ -1,0 +1,9 @@
+{
+  "name": "breakeven",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node src/build.js", "test": "node --test test/*.test.js" },
+  "devDependencies": { "@noble/post-quantum": "^0.7.1" },
+  "license": "MIT"
+}
